@@ -252,11 +252,6 @@ export async function readLatestLeaderActivityMsFromStateDir(stateDir: string): 
 
 export async function isLeaderRuntimeStale(stateDir: string, thresholdMs: number, nowMs: number): Promise<boolean> {
   const statuses = await readLeaderRuntimeSignalStatuses(stateDir, thresholdMs, nowMs);
-  const runtimeStatuses = statuses.filter((status) =>
-    status.valid && status.source !== 'leader_branch_git_activity'
-  );
-  if (runtimeStatuses.length === 0) return false;
-
   const validStatuses = statuses.filter((status) => status.valid);
   if (validStatuses.length === 0) return false;
   return validStatuses.every((status) => !status.fresh);

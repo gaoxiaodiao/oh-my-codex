@@ -26,13 +26,6 @@ On macOS, each of those short-lived `git` execs triggered code-signing and
 policy checks in `syspolicyd`. The repeated exec bursts were sufficient to
 drive `syspolicyd` CPU well above normal idle levels during startup.
 
-A follow-up clean-state reproduction in the same older repository showed a
-second related trigger: before any leader runtime signal exists, a stale
-branch reflog/HEAD timestamp can be the only valid signal. Treating that old
-branch activity as sufficient stale-leader evidence makes a clean startup in an
-older repo immediately enter the `leader_nudge` path. A fresh temporary repo
-does not exhibit this because its branch activity is recent.
-
 ### Patch
 
 File changed:
@@ -47,10 +40,6 @@ Implementation:
 - TTL is computed as `thresholdMs / 4`, clamped to that range.
 - `readLeaderRuntimeSignalStatuses()` now uses the cached git activity lookup
   instead of invoking the git-reading path on every poll cycle.
-- `isLeaderRuntimeStale()` now requires at least one runtime signal (`hud` or
-  `leader_runtime_activity`) before stale branch git activity can make a leader
-  look stale. Branch git activity can still keep a leader fresh when runtime
-  signals exist and are otherwise old.
 
 ### Why This Shape
 
@@ -76,21 +65,10 @@ Controlled reproduction after the patch:
 - 4-second post-start sampling window observed `0` `git` execs
 - `syspolicyd` dropped to low single-digit CPU usage
 
-Follow-up validation after requiring runtime evidence:
-
-- Backed up the stale `.omx/state` directory and started from a fresh state
-- Before the follow-up fix, the same older repo still produced
-  `precomputed_leader_stale: true` because old branch git activity was the only
-  signal
-- After the follow-up fix, clean startup in the same repo produced
-  `precomputed_leader_stale: false`, `effective_poll_ms: 1000`, and
-  `last_cycle_activity: hud_state_incomplete`
-
 ### Remaining Risks
 
-- Stale `.omx/state` can still keep `leader_nudge` polling active when real
-  runtime evidence exists; this patch removes the dominant git-exec hotspot and
-  prevents branch-only evidence from causing stale leader behavior at startup.
+- Stale `.omx/state` can still keep `leader_nudge` polling active; this patch
+  removes the dominant git-exec hotspot but does not stop the poll loop.
 - Other synchronous git metadata reads still exist in separate paths such as
   operational event enrichment and HUD rendering, but they were no longer the
   dominant startup hotspot in the reproduced window.

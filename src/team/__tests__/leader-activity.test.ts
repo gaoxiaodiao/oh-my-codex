@@ -162,33 +162,6 @@ describe('leader runtime activity', () => {
     }
   });
 
-  it('does not treat old branch git activity alone as a stale leader signal', async () => {
-    const cwd = await mkdtemp(join(tmpdir(), 'omx-leader-activity-branch-only-'));
-    try {
-      execFileSync('git', ['init'], { cwd, stdio: 'ignore' });
-      execFileSync('git', ['config', 'user.email', 'test@example.com'], { cwd, stdio: 'ignore' });
-      execFileSync('git', ['config', 'user.name', 'Test User'], { cwd, stdio: 'ignore' });
-      await writeFile(join(cwd, 'README.md'), 'hello\n', 'utf-8');
-      execFileSync('git', ['add', 'README.md'], { cwd, stdio: 'ignore' });
-      execFileSync('git', ['commit', '-m', 'init'], {
-        cwd,
-        stdio: 'ignore',
-        env: {
-          ...process.env,
-          GIT_AUTHOR_DATE: '2026-03-21T04:00:00.000Z',
-          GIT_COMMITTER_DATE: '2026-03-21T04:00:00.000Z',
-        },
-      });
-
-      const stateDir = join(cwd, '.omx', 'state');
-      await mkdir(stateDir, { recursive: true });
-
-      assert.equal(await isLeaderRuntimeStale(stateDir, 30_000, Date.parse('2026-03-21T05:00:00.000Z')), false);
-    } finally {
-      await rm(cwd, { recursive: true, force: true });
-    }
-  });
-
   it('reuses cached git activity within one process to avoid repeated shell-outs', async () => {
     const cwd = await mkdtemp(join(tmpdir(), 'omx-leader-activity-cache-'));
     const originalPath = process.env.PATH;
